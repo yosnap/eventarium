@@ -33,6 +33,32 @@ export interface ChangelogVersion {
 
 export const CHANGELOG: readonly ChangelogVersion[] = [
   {
+    version: '0.34.2',
+    fecha: '2026-12-13',
+    secciones: [
+      {
+        categoria: 'corregido',
+        items: [
+          {
+            titulo: 'La impersonación entra de verdad a la cuenta de la persona',
+            descripcion:
+              'Al entrar a suplantar, la recarga de la aplicación se cargaba la sesión de suplantación y el administrador volvía al formulario de impersonación. Ahora la sesión sobrevive a la recarga, el aviso muestra el nombre de la persona suplantada (salía «{nombre}» literal) y el destino es el panel de esa persona, con su banner de solo lectura.',
+          },
+        ],
+      },
+      {
+        categoria: 'modificado',
+        items: [
+          {
+            titulo: 'Dependencias actualizadas y avisos de seguridad cerrados',
+            descripcion:
+              'La API sube FastAPI, Starlette, Uvicorn, Pydantic y Taskiq, y cierra 30 CVEs en filelock; el web sube DOMPurify y el resto de dependencias, cerrando los avisos que afectaban a código enviado al usuario. Las actualizaciones mayores (Angular 22, Transloco 8, SQLAlchemy 2.1) quedan para su propia adaptación.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '0.34.1',
     fecha: '2026-11-20',
     secciones: [
