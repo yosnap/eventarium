@@ -73,8 +73,7 @@ const VERSIONES_POR_PAGINA = 6;
                       <ul class="items">
                         @for (item of seccion.items; track item.titulo) {
                           <li>
-                            <strong>{{ item.titulo }}</strong
-                            >: {{ item.descripcion }}
+                            <strong>{{ item.titulo }}</strong>: {{ item.descripcion }}
                           </li>
                         }
                       </ul>

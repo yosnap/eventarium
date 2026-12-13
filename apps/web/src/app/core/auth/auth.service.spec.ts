@@ -11,6 +11,16 @@ import { AuthService } from './auth.service';
 const IMPERSONATE = '/api/v1/admin/impersonate';
 const STOP = '/api/v1/admin/impersonate/stop';
 const USUARIO_ACTUAL = '/api/v1/users/me';
+/** Misma clave que `auth.service.ts` usa para persistir la suplantación. */
+const CLAVE_SUPLENTACION = 'eventarium.suplantacion';
+
+/** JWT de relleno con `exp` concreto: la firma no se verifica en el cliente. */
+function jwtDePrueba(expSegundos: number): string {
+  const payload = btoa(JSON.stringify({ exp: expSegundos }))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_');
+  return `cabecera.${payload}.firma`;
+}
 
 /** Cambiar de quién o dónde se es recarga el usuario (sus permisos son otros):
  * se espera a esa petición y se responde. */
@@ -32,6 +42,9 @@ describe('AuthService: impersonación', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
+    // El `sessionStorage` persiste entre tests del mismo fichero: empezar limpio
+    // evita que la suplantación de un test se cuele en el siguiente.
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -120,6 +133,81 @@ describe('AuthService: impersonación', () => {
 
     expect(servicio.suplantando()).toBeNull();
     expect(servicio.accessToken()).toBeNull();
+    expect(sessionStorage.getItem(CLAVE_SUPLENTACION)).toBeNull();
+  });
+
+  it('la suplantación sobrevive a la recarga: se persiste y se restaura en una instancia nueva', async () => {
+    await iniciarSesion();
+    const entrada = servicio.impersonar({
+      userId: 'u-1',
+      organizationId: 'o-1',
+      reason: 'Reproducir',
+      password: 'secreta',
+      nombreVisible: 'Ana',
+    });
+    // Token con caducidad lejana: la restauración no lo debe desechar.
+    const tokenVivo = jwtDePrueba(Math.floor(Date.now() / 1000) + 600);
+    http.expectOne(IMPERSONATE).flush({ access_token: tokenVivo });
+    await entrada;
+
+    expect(sessionStorage.getItem(CLAVE_SUPLENTACION)).not.toBeNull();
+
+    // La recarga de la página de impersonación equivale a un servicio nuevo con
+    // el mismo `sessionStorage`.
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const renovado = TestBed.inject(AuthService);
+
+    expect(renovado.suplantando()?.nombre).toBe('Ana');
+    expect(renovado.tokenEfectivo()).toBe(tokenVivo);
+  });
+
+  it('al restaurar, un token de suplantación caducado se descarta', () => {
+    const tokenCaducado = jwtDePrueba(Math.floor(Date.now() / 1000) - 60);
+    sessionStorage.setItem(
+      CLAVE_SUPLENTACION,
+      JSON.stringify({ token: tokenCaducado, usuarioId: 'u-1', nombre: 'Ana' }),
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const renovado = TestBed.inject(AuthService);
+
+    expect(renovado.suplantando()).toBeNull();
+    expect(sessionStorage.getItem(CLAVE_SUPLENTACION)).toBeNull();
+  });
+
+  it('al salir de la suplantación, la clave persistida se borra', async () => {
+    await iniciarSesion();
+    const entrada = servicio.impersonar({
+      userId: 'u-1',
+      organizationId: 'o-1',
+      reason: 'Reproducir',
+      password: 'secreta',
+      nombreVisible: 'Ana',
+    });
+    http
+      .expectOne(IMPERSONATE)
+      .flush({ access_token: jwtDePrueba(Math.floor(Date.now() / 1000) + 600) });
+    await entrada;
+
+    const salida = servicio.salirDeImpersonacion();
+    http.expectOne(STOP).flush(null);
+    await salida;
+
+    expect(sessionStorage.getItem(CLAVE_SUPLENTACION)).toBeNull();
   });
 });
 

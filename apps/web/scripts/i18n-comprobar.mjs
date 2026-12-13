@@ -55,6 +55,27 @@ for (const idioma of destinos) {
   }
 }
 
+// Transloco solo interpola `{{ }}`: un `{param}` de corchete simple se pinta
+// literal en la interfaz. Pasó de verdad en `impersonacion.aviso`, y este
+// script no lo veía porque compara variables `{{ }}` entre idiomas: los dos
+// ficheros compartían el mismo typo.
+const SIMPLE = /(?<!\{)\{[a-zA-Z_]+\}(?!\})/g;
+const corchetesSimples = (texto) =>
+  [...texto.replace(/\{\{.*?\}\}/g, '').matchAll(SIMPLE)].map((m) => m[0]);
+for (const idioma of [ORIGEN, ...destinos]) {
+  const arbol = leer(idioma);
+  const affected = [...arbol]
+    .map(([clave, texto]) => [clave, corchetesSimples(texto)])
+    .filter(([, hallados]) => hallados.length > 0);
+  if (affected.length > 0) {
+    errores += affected.length;
+    console.error(`✗ ${idioma}: placeholders de corchete simple (Transloco no los interpola)`);
+    for (const [clave, hallados] of affected) {
+      console.error(`    ${clave}: ${hallados.join(', ')} — usa {{ }}`);
+    }
+  }
+}
+
 // Texto escrito directamente en las plantillas o en atributos visibles: tiene que ir
 // en `es-ES.json` para poder traducirse. Solo cuenta lo que parece texto para
 // personas (acentos o varias palabras), no código ni marcas.

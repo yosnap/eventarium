@@ -15,6 +15,9 @@ onlyBuiltDependencies:
 # de herramientas de desarrollo (eslint, transloco, angular-cli). Se pueden quitar
 # cuando sus paquetes padre suban el rango por su cuenta.
 overrides:
+  # Inyección de comandos en Windows (crítica) en cross-spawn 7.0.x, vía la
+  # cadena de dev de @angular/cli. El fix solo está en 7.1.x.
+  'cross-spawn@7': '^7.1.2'
   'brace-expansion@2': '^2.1.7'
   'brace-expansion@5': '^5.0.12'
   'fast-uri@3': '^3.1.9'
@@ -31,6 +34,8 @@ overrides:
   # minimatch 11. Comprobado con lint, tests y build.
   'glob@10': '^14.0.2'
   'glob@13': '^14.0.2'
+  # Vía `@jsverse/transloco > replace-in-file`.
+  'glob@8': '^14.0.6'
   'minimatch@9': '^11.0.1'
   'minimatch@10': '^11.0.1'
 

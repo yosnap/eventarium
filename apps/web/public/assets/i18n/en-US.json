@@ -3048,7 +3048,7 @@
     "mapaEtiqueta": "Address map"
   },
   "impersonacion": {
-    "aviso": "You are impersonating {nombre}. The session is read-only.",
+    "aviso": "You are impersonating {{nombre}}. The session is read-only.",
     "salir": "Exit impersonation"
   },
   "ui": {

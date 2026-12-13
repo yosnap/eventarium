@@ -3048,7 +3048,7 @@
     "mapaEtiqueta": "Mapa de la dirección"
   },
   "impersonacion": {
-    "aviso": "Estás suplantando a {nombre}. La sesión es de solo lectura.",
+    "aviso": "Estás suplantando a {{nombre}}. La sesión es de solo lectura.",
     "salir": "Salir de la suplantación"
   },
   "ui": {

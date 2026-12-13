@@ -72,8 +72,7 @@ interface Solicitud {
             <p *transloco="let ambitoT; read: 'admin.mcp.nueva.ambito'">
               {{ t('pide') }}
               @for (ambito of pedidos(); track ambito; let ultimo = $last) {
-                <strong>{{ ambitoT(ambito.replace(':', '_')) }}</strong
-                >{{ ultimo ? '.' : ', ' }}
+                <strong>{{ ambitoT(ambito.replace(':', '_')) }}</strong>{{ ultimo ? '.' : ', ' }}
               }
             </p>
           }

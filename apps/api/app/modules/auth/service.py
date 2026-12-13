@@ -18,6 +18,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import cast
 
 import httpx
 from sqlalchemy import text
@@ -303,7 +304,10 @@ async def _revoke_family(familia: str) -> None:
     """Invalida todos los refresh tokens de una familia."""
     redis = await require_redis()
     clave = CLAVE_FAMILIA.format(familia)
-    huellas: set[str] = await redis.smembers(clave)  # type: ignore[misc]
+    # El cliente se crea con `decode_responses=True`, así que los valores
+    # llegan como `str`; los stubs de redis-py 8 aún no estrechan ese caso
+    # con el flag y tipúan `bytes | str`.
+    huellas = cast("set[str]", await redis.smembers(clave))
     async with redis.pipeline(transaction=True) as tuberia:
         for huella in huellas:
             tuberia.delete(CLAVE_ACTIVO.format(huella))
@@ -320,7 +324,7 @@ async def revoke_all_families(user_id: uuid.UUID, *, except_family: str | None =
     """
     redis = await require_redis()
     clave = CLAVE_FAMILIAS_USUARIO.format(user_id)
-    familias: set[str] = await redis.smembers(clave)  # type: ignore[misc]
+    familias = cast("set[str]", await redis.smembers(clave))
     for familia in familias:
         if familia == except_family:
             continue
@@ -328,7 +332,7 @@ async def revoke_all_families(user_id: uuid.UUID, *, except_family: str | None =
 
     if except_family and except_family in familias:
         await redis.delete(clave)
-        await redis.sadd(clave, except_family)  # type: ignore[misc]
+        await redis.sadd(clave, except_family)
     else:
         await redis.delete(clave)
 
@@ -355,7 +359,7 @@ async def rotate_refresh_token(
         # ¿Es un token ya rotado? Entonces alguien está reutilizando uno robado.
         familia_usada = await redis.get(CLAVE_USADO.format(huella))
         if familia_usada:
-            await _revoke_family(familia_usada)
+            await _revoke_family(cast("str", familia_usada))
             raise AuthenticationError(
                 "Sesión invalidada por reutilización de un token. Vuelve a iniciar sesión."
             )
@@ -423,7 +427,7 @@ async def revoke_refresh_token(refresh_token: str) -> None:
         return
     familia_usada = await redis.get(CLAVE_USADO.format(huella))
     if familia_usada:
-        await _revoke_family(familia_usada)
+        await _revoke_family(cast("str", familia_usada))
 
 
 async def _password_filtrada(password: str) -> bool:
