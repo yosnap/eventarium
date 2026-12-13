@@ -33,6 +33,22 @@ export interface ChangelogVersion {
 
 export const CHANGELOG: readonly ChangelogVersion[] = [
   {
+    version: '0.34.3',
+    fecha: '2026-12-13',
+    secciones: [
+      {
+        categoria: 'modificado',
+        items: [
+          {
+            titulo: 'El listado público solo muestra eventos futuros',
+            descripcion:
+              'La portada y el directorio dejaron de listar actividades ya terminadas: solo aparecen eventos que aún no han empezado o que siguen en curso. Los eventos pasados siguen accesibles desde su enlace directo y desde la pestaña «Pasados» de la página pública de cada organización.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '0.34.2',
     fecha: '2026-12-13',
     secciones: [

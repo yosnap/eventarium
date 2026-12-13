@@ -149,7 +149,7 @@ async def list_public_events_across_organizations(
         organizacion = await organizations_service.public_ref(session, organization_id)
         consulta = repository.public_events_with_confirmed_count_query(
             organization_id, category_slug=category_slug, tags=tags
-        )
+        ).where(Event.ends_at >= func.now())
         if limit is not None:
             # El total solo hace falta para paginar; sin `limit` es `len(resultado)`.
             total += int(

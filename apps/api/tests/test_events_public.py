@@ -80,6 +80,40 @@ async def test_el_listado_publico_solo_incluye_published_public(
     assert borrador["slug"] not in slugs
 
 
+async def test_el_listado_publico_global_oculta_los_eventos_ya_terminados(
+    cliente: AsyncClient, organizacion: OrganizacionDePrueba
+) -> None:
+    _, cabeceras = await iniciar_sesion(cliente, organizacion)
+    # La pestaña de la página de organización exige la página pública activa.
+    activar = await cliente.patch(
+        "/api/v1/organizations/me",
+        headers=cabeceras,
+        json={"public_page_enabled": True},
+    )
+    assert activar.status_code == 200, activar.text
+
+    futuro = await _crear_evento(cliente, cabeceras, slug="futuro")
+    await _publicar(cliente, cabeceras, futuro["id"])
+    pasado = await _crear_evento(
+        cliente,
+        cabeceras,
+        slug="pasado",
+        starts_at=(AHORA - timedelta(days=10)).isoformat(),
+        ends_at=(AHORA - timedelta(days=9)).isoformat(),
+    )
+    await _publicar(cliente, cabeceras, pasado["id"])
+
+    listado = await cliente.get(PUBLIC_EVENTS)
+    assert listado.status_code == 200
+    assert [e["slug"] for e in listado.json()] == ["futuro"]
+
+    # El pasado no desaparece del todo: la página de organización tiene su
+    # pestaña propia, y ahí sigue.
+    pestana_pasada = await cliente.get(f"{EVENTOS_DE_ACME}?when=past")
+    assert pestana_pasada.status_code == 200
+    assert "pasado" in [e["slug"] for e in pestana_pasada.json()["items"]]
+
+
 async def test_el_listado_publico_resuelve_la_portada_de_biblioteca_de_varias_organizaciones(
     cliente: AsyncClient,
     organizacion: OrganizacionDePrueba,
