@@ -188,10 +188,13 @@ export class ImpersonationPage {
         password: this.contrasena(),
         nombreVisible: miembro.nombre,
       });
-      // Recarga completa: la aplicación entera debe repintarse con la sesión
+      // Navegación completa: la aplicación entera debe repintarse con la sesión
       // suplantada (su organización, sus permisos), no quedarse con el estado
-      // del administrador.
-      window.location.reload();
+      // del administrador. El token de suplantación persiste en `sessionStorage`
+      // (ver `AuthService`), así que la recarga no lo borra; el destino es el
+      // panel del suplantado —lo que esa persona ve— y no el formulario que
+      // acaba de abandonarse.
+      window.location.href = '/dashboard';
     } catch (fallo) {
       this.error.set(
         fallo instanceof ApiError

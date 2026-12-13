@@ -109,6 +109,94 @@ export interface EstadoDePerfilPublico {
 }
 
 /**
+ * Clave bajo la que la sesión de suplantación sobrevive a una recarga en
+ * `sessionStorage`. No es `localStorage`: muere al cerrar la pestaña y solo la
+ * ve la pestaña del administrador que empezó la suplantación. El token que
+ * guarda caduca solo (15 min, TTL fijado por el backend) y es revocable en
+ * servidor (Redis), así que la ventana de exposición es la misma que la de
+ * cualquier XSS contra esta pestaña, que ya podría llamar a `/admin/impersonate`.
+ */
+const CLAVE_SUPLENTACION = 'eventarium.suplantacion';
+
+interface SesionSuplantacion {
+  readonly token: string;
+  readonly usuarioId: string;
+  readonly nombre: string;
+}
+
+/** `exp` de un JWT **sin verificar la firma**: solo se usa para desechar una
+ * sesión ya caducada antes de restaurarla; la validez real la decide el servidor. */
+function expiraEnUnix(token: string): number | null {
+  try {
+    const payload = token.split('.')[1];
+    if (payload === undefined) {
+      return null;
+    }
+    const datos = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as {
+      exp?: unknown;
+    };
+    return typeof datos.exp === 'number' ? datos.exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lee la suplantación persistida, descartando lo que esté corrupto o caducado.
+ * `sessionStorage` no existe en el servidor (SSR): allí no hay nada que restaurar.
+ */
+function leerSuplantacion(): SesionSuplantacion | null {
+  try {
+    if (typeof sessionStorage === 'undefined') {
+      return null;
+    }
+    const crudo = sessionStorage.getItem(CLAVE_SUPLENTACION);
+    if (crudo === null) {
+      return null;
+    }
+    const datos = JSON.parse(crudo) as Partial<SesionSuplantacion>;
+    if (
+      typeof datos.token !== 'string' ||
+      typeof datos.usuarioId !== 'string' ||
+      typeof datos.nombre !== 'string'
+    ) {
+      sessionStorage.removeItem(CLAVE_SUPLENTACION);
+      return null;
+    }
+    const exp = expiraEnUnix(datos.token);
+    if (exp !== null && exp * 1000 <= Date.now()) {
+      // El interceptor no refresca durante una suplantación: restaurar un token
+      // caducado dejaría la app clavada en 401 hasta que el administrador saliera.
+      sessionStorage.removeItem(CLAVE_SUPLENTACION);
+      return null;
+    }
+    return datos as SesionSuplantacion;
+  } catch {
+    return null;
+  }
+}
+
+function guardarSuplantacion(sesion: SesionSuplantacion): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(CLAVE_SUPLENTACION, JSON.stringify(sesion));
+    }
+  } catch {
+    /* modo privado o cuota: la suplantación sigue viva en memoria */
+  }
+}
+
+function olvidarSuplantacion(): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(CLAVE_SUPLENTACION);
+    }
+  } catch {
+    /* nada que limpiar si no hay acceso al almacenamiento */
+  }
+}
+
+/**
  * Sesión del panel de administración.
  *
  * El access token vive **solo en memoria**: guardarlo en `localStorage` lo dejaría al
@@ -158,15 +246,16 @@ export class AuthService {
    *
    * El token del administrador **no se toca**: se guarda aparte el de la
    * suplantación, que es el que viaja en las peticiones mientras dura. Así
-   * «salir» es simplemente descartar este estado y volver al del admin, y una
-   * recarga de página pierde la suplantación (el token vive en memoria, nunca
-   * en `localStorage`) — documentado como comportamiento esperado.
+   * «salir» es simplemente descartar este estado y volver al del admin.
+   *
+   * Sobrevive a la recarga de página vía `sessionStorage` (ver
+   * `CLAVE_SUPLENTACION`): la entrada a la suplantación recarga la aplicación
+   * entera para repintarla con la sesión del suplantado, y sin esta
+   * persistencia la recarga se la habría cargado. Muere al cerrar la pestaña,
+   * al salir de la suplantación y al caducar el token (se descartan los
+   * caducados al restaurar).
    */
-  private readonly impersonacion = signal<{
-    token: string;
-    usuarioId: string;
-    nombre: string;
-  } | null>(null);
+  private readonly impersonacion = signal<SesionSuplantacion | null>(leerSuplantacion());
 
   readonly accessToken = this.token.asReadonly();
   readonly currentUser = this.usuario.asReadonly();
@@ -611,6 +700,11 @@ export class AuthService {
       usuarioId: datos.userId,
       nombre: datos.nombreVisible,
     });
+    guardarSuplantacion({
+      token: respuesta.access_token,
+      usuarioId: datos.userId,
+      nombre: datos.nombreVisible,
+    });
   }
 
   /**
@@ -629,6 +723,7 @@ export class AuthService {
       await firstValueFrom(this.http.post(this.api.url('/admin/impersonate/stop'), null));
     } finally {
       this.impersonacion.set(null);
+      olvidarSuplantacion();
     }
   }
 
@@ -641,5 +736,6 @@ export class AuthService {
     this.usuario.set(null);
     this.bridge.set(null);
     this.impersonacion.set(null);
+    olvidarSuplantacion();
   }
 }
