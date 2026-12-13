@@ -7,7 +7,14 @@ license = { text = "MIT" }
 dependencies = [
     "fastapi>=0.115,<1.0",
     "uvicorn[standard]>=0.32,<1.0",
-    "sqlalchemy[asyncio]>=2.0.36,<3.0",
+    # Tope en <2.1 a propósito: 2.1 cambia el modelo de tipos (select(Entity)
+    # pasa a Select[Entity] sin envoltura de tupla y los valores de Row se
+    # tipan object en vez de Any). La suite pasa, pero mypy strict reporta
+    # ~55 errores en ~20 ficheros de servicio que hay que adaptar con casts
+    # y anotaciones: es un trabajo de adaptación propio, no una actualización
+    # de dependencias. Sin CVEs que justifiquen el salto (2.0.52 limpio en
+    # pip-audit). Quitar el tope cuando se haga esa adaptación.
+    "sqlalchemy[asyncio]>=2.0.36,<2.1",
     "asyncpg>=0.30,<0.31",
     "alembic>=1.14,<2.0",
     "pydantic[email]>=2.9,<3.0",
@@ -17,8 +24,11 @@ dependencies = [
     "aiobotocore>=3.10,<4.0",
     "python-magic>=0.4.27,<0.5",
     "taskiq>=0.11,<1.0",
-    "taskiq-redis>=1.0,<2.0",
-    "redis>=5.2,<7.0",
+    # Desde la 1.2 exige `taskiq>=0.13` y `redis>=8` (los dos a la vez: el
+    # rango de abajo lo arrastra). Verificado contra el Redis 7 del compose:
+    # la suite habla con un servidor real (base 15), no con dobles.
+    "taskiq-redis>=1.2,<2.0",
+    "redis>=8.0,<9.0",
     "typer>=0.15,<1.0",
     "python-multipart>=0.0.18,<0.1",
     "uuid-utils>=0.10,<1.0",
